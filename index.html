@@ -1021,8 +1021,8 @@
         </div>
     </footer>
 
-    <script>
-        /* Реальні тематичні фотографії з Unsplash (супутники, радари, суперкомп'ютери, циклони, хмари — без жодних зайвих сюжетів) */
+       <script>
+        /* Реальні тематичні фотографії з Unsplash */
         const REAL_PHOTOS = {
             cycloneOrbit: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80",
             compute: "https://images.unsplash.com/photo-1718220216044-006f43e3a9b1?auto=format&fit=crop&w=1200&q=80",
@@ -1053,7 +1053,7 @@
             applyTheme(cur === 'dark' ? 'light' : 'dark');
         }
 
-        /* Кастомний живий дихаючий фон (ізобари + вітрові хвилі + частинки потоку) */
+        /* Кастомний живий дихаючий фон */
         const customCanvas = document.getElementById('customAtmosphereCanvas');
         const cCtx = customCanvas.getContext('2d');
         let mousePos = { x: -999, y: -999 };
@@ -1088,7 +1088,6 @@
             const dotColor = isLight ? 'rgba(2, 132, 199, 0.35)' : 'rgba(56, 189, 248, 0.42)';
             const lineColor = isLight ? 'rgba(5, 150, 105, 0.12)' : 'rgba(52, 211, 153, 0.14)';
 
-            /* Дихаючі концентричні ізобари циклону */
             const cx = w * 0.78 + Math.sin(bgPhase * 0.7) * 35;
             const cy = h * 0.28 + Math.cos(bgPhase * 0.6) * 25;
             for (let k = 1; k <= 5; k++) {
@@ -1100,7 +1099,6 @@
                 cCtx.stroke();
             }
 
-            /* Плавні хвилі струменевої течії внизу екрана */
             for (let wIdx = 0; wIdx < 3; wIdx++) {
                 cCtx.beginPath();
                 for (let x = 0; x <= w; x += 28) {
@@ -1113,7 +1111,6 @@
                 cCtx.stroke();
             }
 
-            /* Потокові вузли */
             for (let i = 0; i < flowNodes.length; i++) {
                 const d = flowNodes[i];
                 d.x += d.vx + Math.sin(bgPhase + d.y * 0.005) * 0.25;
@@ -1244,7 +1241,7 @@
             document.getElementById('heroSceneText').textContent = s.text;
         }
 
-        /* 6 великих тематичних блоків (еволюція від першого комп'ютера до ШІ) */
+        /* 6 великих тематичних блоків */
         const topicBlocks = [
             {
                 id: "t1",
@@ -1573,7 +1570,7 @@
             `;
         }
 
-        /* ==================== ПОВНОЕКРАННЕ АНІМОВАНЕ МОДАЛЬНЕ ВІКНО (ЕВОЛЮЦІЯ + ДЖЕРЕЛА) ==================== */
+        /* ==================== ПОВНОЕКРАННЕ АНІМОВАНЕ МОДАЛЬНЕ ВІКНО ==================== */
         const portalStages = [
             {
                 pill: "1950 • ENIAC",
@@ -1784,15 +1781,11 @@
             if (e.key === 'ArrowLeft') stepPortalModal(-1);
         });
 
-        /* Відео-потік на Canvas */
+        /* ==================== ВИПРАВЛЕНИЙ ВІДЕО-ПОТІК НА CANVAS ==================== */
         const vidCanvas = document.getElementById('animatedVideoCanvas');
         const vCtx = vidCanvas.getContext('2d');
         let vidPlaying = true, vidScenario = 'cyclone', vidTime = 0;
-        const vidParticles = Array.from({ length: 170 }, (_, i) => ({
-            x: (i * 53) % 800,
-            y: (i * 37) % 450,
-            phase: i * 0.4
-        }));
+        let vidParticles = [];
 
         const vidScenariosData = {
             cyclone: {
@@ -1809,6 +1802,34 @@
             }
         };
 
+        /* Рівномірний розподіл частинок по всій площі Canvas без злипання */
+        function resetVidParticles() {
+            const w = vidCanvas.width || 760;
+            const h = vidCanvas.height || 420;
+            const cx = w * 0.5, cy = h * 0.5;
+            const maxR = Math.hypot(w * 0.5, h * 0.5);
+
+            vidParticles = Array.from({ length: 165 }, () => {
+                if (vidScenario === 'cyclone') {
+                    const ang = Math.random() * Math.PI * 2;
+                    const rad = 42 + Math.random() * (maxR - 42);
+                    return {
+                        x: cx + Math.cos(ang) * rad,
+                        y: cy + Math.sin(ang) * rad,
+                        speedMult: 0.75 + Math.random() * 0.55,
+                        trail: []
+                    };
+                } else {
+                    return {
+                        x: Math.random() * w,
+                        y: Math.random() * h,
+                        speedMult: 0.75 + Math.random() * 0.65,
+                        trail: []
+                    };
+                }
+            });
+        }
+
         function switchVideoScenario(sc) {
             vidScenario = sc;
             document.querySelectorAll('.vid-sc-btn').forEach(b => {
@@ -1817,6 +1838,8 @@
             document.getElementById('vid-btn-' + sc).className = 'vid-sc-btn px-3.5 py-2 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition-all';
             document.getElementById('vidCaptionText').textContent = vidScenariosData[sc].caption;
             document.getElementById('vidExplanationText').textContent = vidScenariosData[sc].explain;
+            resizeVidCanvas();
+            resetVidParticles();
         }
 
         function toggleVideoPlay() {
@@ -1831,8 +1854,14 @@
 
         function resizeVidCanvas() {
             if (!vidCanvas) return;
-            vidCanvas.width = vidCanvas.offsetWidth || 760;
-            vidCanvas.height = vidCanvas.offsetHeight || 420;
+            const rect = vidCanvas.getBoundingClientRect();
+            const newW = Math.round(rect.width) || 760;
+            const newH = Math.round(rect.height) || 420;
+            if (vidCanvas.width !== newW || vidCanvas.height !== newH || vidParticles.length === 0) {
+                vidCanvas.width = newW;
+                vidCanvas.height = newH;
+                resetVidParticles();
+            }
         }
 
         function renderAnimatedVideo() {
@@ -1841,46 +1870,98 @@
 
             const w = vidCanvas.width, h = vidCanvas.height;
             const isLight = (document.documentElement.getAttribute('data-theme') === 'light');
-            vCtx.fillStyle = isLight ? 'rgba(226, 232, 240, 0.24)' : 'rgba(6, 12, 24, 0.24)';
+
+            /* Повне очищення кадру замість напівпрозорого затирання — жодних засвічених плям */
+            vCtx.clearRect(0, 0, w, h);
+            vCtx.fillStyle = isLight ? '#E2E8F0' : '#060C18';
             vCtx.fillRect(0, 0, w, h);
 
-            const cx = w * 0.52, cy = h * 0.5;
+            const cx = w * 0.5, cy = h * 0.5;
+            const maxR = Math.hypot(w * 0.5, h * 0.5);
+
+            /* Легкі орієнтири поля для наочності */
+            if (vidScenario === 'cyclone') {
+                for (let r = 55; r < Math.min(w, h) * 0.48; r += 55) {
+                    vCtx.beginPath();
+                    vCtx.arc(cx, cy, r, 0, Math.PI * 2);
+                    vCtx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.12)';
+                    vCtx.lineWidth = 1;
+                    vCtx.stroke();
+                }
+            }
+
+            const baseColor = vidScenario === 'storm'
+                ? (isLight ? '2, 132, 199' : '251, 191, 36')
+                : (isLight ? '3, 105, 161' : '56, 189, 248');
+
             for (const p of vidParticles) {
                 if (vidPlaying) {
+                    p.trail.push({ x: p.x, y: p.y });
+                    if (p.trail.length > 9) p.trail.shift();
+
+                    const stepSp = speed * p.speedMult;
+
                     if (vidScenario === 'cyclone') {
                         const dx = p.x - cx, dy = p.y - cy;
-                        const dist = Math.max(25, Math.hypot(dx, dy));
-                        p.x += (-dy / dist) * 1.9 * speed - (dx / dist) * 0.25 * speed;
-                        p.y += (dx / dist) * 1.9 * speed - (dy / dist) * 0.25 * speed;
-                        if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
+                        const dist = Math.hypot(dx, dy);
+
+                        /* Якщо частинка дійшла до ока циклону або вилетіла за межі — перероджуємо на зовнішньому кільці */
+                        if (dist < 38 || dist > maxR + 20) {
                             const ang = Math.random() * Math.PI * 2;
-                            const rad = 80 + Math.random() * Math.min(w, h) * 0.35;
+                            const rad = Math.min(w, h) * (0.36 + Math.random() * 0.24);
                             p.x = cx + Math.cos(ang) * rad;
                             p.y = cy + Math.sin(ang) * rad;
+                            p.trail = [];
+                        } else {
+                            const tangSp = (1.65 + (140 / (dist + 60))) * stepSp;
+                            const inSp = 0.22 * stepSp;
+                            p.x += (-dy / dist) * tangSp - (dx / dist) * inSp;
+                            p.y += (dx / dist) * tangSp - (dy / dist) * inSp;
                         }
                     } else if (vidScenario === 'storm') {
-                        p.x += 1.5 * speed;
-                        p.y += Math.sin(p.x * 0.02 + vidTime) * 2.1 * speed;
-                        if (p.x > w) p.x = 0;
+                        p.x += 2.1 * stepSp;
+                        p.y += Math.sin(p.x * 0.022 + vidTime) * 1.9 * stepSp - 0.35 * stepSp;
+                        if (p.x > w + 10) {
+                            p.x = -5;
+                            p.y = Math.random() * h;
+                            p.trail = [];
+                        }
+                        if (p.y < -10) { p.y = h + 5; p.trail = []; }
+                        if (p.y > h + 10) { p.y = -5; p.trail = []; }
                     } else {
-                        p.x += 2.8 * speed;
-                        p.y += Math.cos(p.x * 0.012 + vidTime * 1.5) * 1.2 * speed;
-                        if (p.x > w) p.x = 0;
+                        p.x += 3.2 * stepSp;
+                        p.y += Math.cos(p.x * 0.013 + vidTime * 1.4) * 1.35 * stepSp;
+                        if (p.x > w + 10) {
+                            p.x = -5;
+                            p.y = Math.random() * h;
+                            p.trail = [];
+                        }
+                    }
+                }
+
+                /* Малюємо чистий векторний хвіст */
+                if (p.trail.length > 1) {
+                    for (let t = 1; t < p.trail.length; t++) {
+                        const alpha = (t / p.trail.length) * 0.45;
+                        vCtx.beginPath();
+                        vCtx.moveTo(p.trail[t - 1].x, p.trail[t - 1].y);
+                        vCtx.lineTo(p.trail[t].x, p.trail[t].y);
+                        vCtx.strokeStyle = `rgba(${baseColor}, ${alpha})`;
+                        vCtx.lineWidth = 1.8;
+                        vCtx.stroke();
                     }
                 }
 
                 vCtx.beginPath();
-                vCtx.arc(p.x, p.y, 2.7, 0, Math.PI * 2);
-                vCtx.fillStyle = vidScenario === 'storm'
-                    ? (isLight ? '#0284C7' : '#FBBF24')
-                    : (isLight ? '#0369A1' : '#38BDF8');
+                vCtx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+                vCtx.fillStyle = `rgb(${baseColor})`;
                 vCtx.fill();
             }
 
             requestAnimationFrame(renderAnimatedVideo);
         }
 
-        /* Фотогалерея з 6 тематичних фотографій + розгорнутий розбір при кліку на картку */
+        /* Фотогалерея з 6 тематичних фотографій */
         const galleryItems = [
             {
                 tag: "КАДР #01",
@@ -2017,8 +2098,9 @@
 
         function resizeSimCanvas() {
             if (!simCanvas) return;
-            simCanvas.width = simCanvas.offsetWidth || 640;
-            simCanvas.height = simCanvas.offsetHeight || 320;
+            const rect = simCanvas.getBoundingClientRect();
+            simCanvas.width = Math.round(rect.width) || 640;
+            simCanvas.height = Math.round(rect.height) || 320;
             simClouds = Array.from({ length: 12 }, () => ({
                 x: Math.random() * simCanvas.width,
                 y: 35 + Math.random() * (simCanvas.height * 0.42),
@@ -2076,6 +2158,7 @@
             const isLight = (document.documentElement.getAttribute('data-theme') === 'light');
             const t = parseInt(simTemp.value), p = parseInt(simPressure.value), rh = parseInt(simHumidity.value), wind = parseInt(simWind.value);
 
+            sCtx.clearRect(0, 0, w, h);
             sCtx.fillStyle = isLight ? '#E2E8F0' : '#070D19';
             sCtx.fillRect(0, 0, w, h);
 
@@ -2116,7 +2199,7 @@
             requestAnimationFrame(renderWeatherSim);
         }
 
-        /* Кінематографічна навігація між сторінками зі спалахом переходу */
+        /* Кінематографічна навігація між сторінками */
         const validPages = ['home', 'topics', 'tech', 'media', 'simulator', 'author'];
         document.getElementById('mobileMenuBtn').addEventListener('click', () => {
             document.getElementById('mobileMenu').classList.toggle('hidden');
@@ -2158,8 +2241,18 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
 
             if (pageId === 'topics') setTimeout(setupScrollReveal, 50);
-            if (pageId === 'media') setTimeout(resizeVidCanvas, 50);
-            if (pageId === 'simulator') setTimeout(() => { resizeSimCanvas(); updateSimulationMetrics(); }, 50);
+            if (pageId === 'media') {
+                requestAnimationFrame(() => {
+                    resizeVidCanvas();
+                    resetVidParticles();
+                });
+            }
+            if (pageId === 'simulator') {
+                requestAnimationFrame(() => {
+                    resizeSimCanvas();
+                    updateSimulationMetrics();
+                });
+            }
         }
 
         window.addEventListener('resize', () => {
@@ -2180,6 +2273,7 @@
             bindTiltCards();
             navigateTo(validPages.includes(window.location.hash.replace('#', '')) ? window.location.hash.replace('#', '') : 'home', false);
             resizeVidCanvas();
+            resetVidParticles();
             resizeSimCanvas();
             updateSimulationMetrics();
             renderAnimatedVideo();
